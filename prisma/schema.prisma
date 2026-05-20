@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  pending
+  payment_pending
+  paid
+  failed
+  cancelled
+}
+
+enum PaymentStatus {
+  created
+  pending
+  authorized
+  confirmed
+  rejected
+  cancelled
+  refunded
+}
+
+model Order {
+  id               String           @id @default(cuid())
+  orderNumber      String           @unique
+  email            String
+  customerName     String?
+  phone            String?
+  companyName      String?
+  inn              String?
+  comment          String?
+  amount           Int
+  currency         String           @default("RUB")
+  status           OrderStatus      @default(pending)
+  provider         String           @default("tbank")
+  providerOrderId  String?          @unique
+  paidAt           DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  items            OrderItem[]
+  paymentAttempts  PaymentAttempt[]
+
+  @@index([email])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String?
+  provider    String?
+  title       String
+  termLabel   String?
+  quantity    Int      @default(1)
+  price       Int
+  createdAt   DateTime @default(now())
+
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+}
+
+model PaymentAttempt {
+  id                 String        @id @default(cuid())
+  orderId            String
+  provider           String        @default("tbank")
+  status             PaymentStatus @default(created)
+  amount             Int
+  paymentId          String?       @unique
+  idempotencyKey     String?       @unique
+  paymentUrl         String?
+  rawInitResponse    Json?
+  rawWebhookPayload  Json?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  order              Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model WebhookEvent {
+  id             String   @id @default(cuid())
+  provider       String   @default("tbank")
+  eventKey       String   @unique
+  eventType      String?
+  paymentId      String?
+  orderId        String?
+  payload        Json
+  processedAt    DateTime?
+  createdAt      DateTime @default(now())
+
+  @@index([provider])
+  @@index([paymentId])
+  @@index([orderId])
+}
